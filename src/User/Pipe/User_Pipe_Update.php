@@ -55,16 +55,31 @@ class User_Pipe_Update {
             foreach ($error as $e) {
                 $this->userRepo->addMessage('error', $e['data']['content'], $e['data']);
             }
-        } elseif ($this->userRepo->update($user)) {
-            $route = $input->query['redirect_alt'];
-            foreach ($user as $field => $value) {
-                $userSession[$field] = $value;
+        } else {
+            $userEvent = $userSession;
+            $userOldEvent = $userSessionOld;
+
+            if ($this->userEvent && $userSession['id'] !== $user['id']) {
+                $userOldEvent = $this->userRepo->one('WHERE id = ?', array($user['id']));
             }
-            $this->session->set('user', $userSession);
-            $this->userRepo->addMessage('success', $t->t('user_updated_successfully'));
-            if ($this->userEvent) {
-                $input->data['user_event'] = array('user' => $userSession, 'user_old' => $userSessionOld);
-                list($input, $output, $success) = $this->userEvent->call($input, $output);
+
+            if ($this->userRepo->update($user)) {
+                if ($this->userEvent && $userSession['id'] !== $user['id']) {
+                    $userEvent = $this->userRepo->one('WHERE id = ?', array($user['id']));
+                }
+
+                $route = $input->query['redirect_alt'];
+                if ($userSession['id'] === $user['id']) {
+                    foreach ($user as $field => $value) {
+                        $userSession[$field] = $value;
+                    }
+                    $this->session->set('user', $userSession);
+                }
+                $this->userRepo->addMessage('success', $t->t('user_updated_successfully'));
+                if ($this->userEvent) {
+                    $input->data['user_event'] = array('user' => $userEvent, 'user_old' => $userOldEvent);
+                    list($input, $output, $success) = $this->userEvent->call($input, $output);
+                }
             }
         }
 

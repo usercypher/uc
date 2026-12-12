@@ -1,0 +1,43 @@
+<?php
+
+/*
+COA - Content Only Archive
+
+FORMAT
+
+    .COA
+    D + name_length + name
+    F + name_length + name
+        chunk_length + CRC32 + chunk_data
+        0
+    U
+    E
+
+LEGEND
+
+    D - Create and enter directory.
+    F - Create file.
+    U - Leave current directory.
+    E - End of archive.
+    name - Individual directory or file name.
+    name_length - 4-byte unsigned integer.
+    chunk_length - 4-byte unsigned integer.
+    CRC32 - 4-byte CRC-32/ISO-HDLC checksum.
+    chunk_data - File contents.
+    0 - End of file data.
+
+All integers are unsigned 32-bit big-endian.
+Records follow depth-first traversal. Every D must have a matching U.
+
+PHP USAGE
+
+*/
+
+$coa = new Shared_Lib_Coa();
+$coa->create("my_folder", "my_folder.coa");
+
+// Extract into a subfolder named after the archive
+$coa->extract("my_folder.coa", "restored_folder");
+
+// Extract contents directly into the target folder
+$coa->extractTo("my_folder.coa", "restored_folder");

@@ -34,6 +34,38 @@ $app->unitSet('User_Pipe_Lang', array(
     )
 ));
 
+// RateLimit
+
+$app->unitSet('User_Pipe_RateLimitIp', array(
+    'base' => 'Shared_Pipe_RateLimit',
+    'args' => array(
+        'App',
+        'Shared_Lib_DatabaseHelper',
+        'Shared_Lib_Database',
+        $app->unitArgData(array(
+            'hit' => 5
+        )),
+    )
+));
+
+$group = array(
+    'load_prepend' => array(
+        'Shared_Pipe_RateLimit'
+    ),
+    'args_prepend' => array(
+        'App',
+        'Shared_Lib_DatabaseHelper',
+        'Shared_Lib_Database',
+    )
+);
+
+$app->unitGroup($group, 'User_Pipe_RateLimitSessionVerify', array('args' => array('User_Repo')));
+$app->unitGroup($group, 'User_Pipe_RateLimitUpdate', array('args' => array('Shared_Lib_Session')));
+$app->unitGroup($group, 'User_Pipe_RateLimitDelete', array('args' => array('Shared_Lib_Session')));
+$app->unitGroup($group, 'User_Pipe_RateLimitUser', array('args' => array('Shared_Lib_Session')));
+
+// Event
+
 $group = array(
     'base' => 'Shared_Pipe_Event',
 );
@@ -41,6 +73,8 @@ $group = array(
 $app->unitGroup($group, 'User_Pipe_StoreEvent');
 $app->unitGroup($group, 'User_Pipe_UpdateEvent');
 $app->unitGroup($group, 'User_Pipe_DeleteEvent');
+
+// Handler
 
 $group = array(
     'args_prepend' => array('App', 'Shared_Lib_Session')
@@ -53,6 +87,7 @@ $app->unitGroup($group, 'User_Pipe_SessionUnset', array('args' => array()));
 $app->unitGroup($group, 'User_Pipe_SessionVerify', array('args' => array('User_Repo', 'Shared_Lib_Translator')));
 $app->unitGroup($group, 'User_Pipe_IsAuth', array('args' => array()));
 $app->unitGroup($group, 'User_Pipe_IsNotAuth', array('args' => array()));
+
 
 /**
  * ------------------------------------------------------------------------

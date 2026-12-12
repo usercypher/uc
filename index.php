@@ -9,12 +9,11 @@ require 'config.php';
 function index() {
     $app = new App();
     $app->init();
-
     set_error_handler(array($app, 'errorHandler'));
-
     config($app, basename(__FILE__));
+    $appVerResult = $app->versionCompare($app->env['uc'], $app->version);
 
-    if ($app->versionCompare($app->env['uc'], $app->version) === -1) {
+    if ($appVerResult === -1) {
         $errorContent = 'Error: installed UC version (' . $app->version . ') is older than the required version (' . $app->env['uc'] . '). Please update UC and try again.' . "\n";
         if ($app->env['sapi'] === 'cli') {
             fwrite(STDERR, $errorContent);
@@ -25,8 +24,6 @@ function index() {
 
         exit(1);
     }
-
-    $app->load('var/lib/app.state.dat');
 
     $input = $app->env['sapi'] === 'cli' ? new InputCli : new InputHttp;
     $input->init();
@@ -45,8 +42,8 @@ function index() {
     $output->init();
     $output->version = $input->version;
 
+    $app->load('var/lib/app.state.dat');
     list($input, $output) = $app->pipe($input, $output, $app->env['route_handler_global']);
-
     $result = $app->routeResolve($input->method, $input->route);
 
     if (isset($result['error'])) {
@@ -64,18 +61,18 @@ function index() {
         }
         user_error($result['error'] . '|' . $description, E_USER_WARNING);
     } else {
+        $input->match = $result['match'];
         $input->param = $result['param'];
         list($input, $output) = $app->pipe($input, $output, array_merge($app->env['route_handler_prepend'], $result['handler'], $app->env['route_handler_append']));
     }
 
     $output->call($output->content, (int) $output->code);
-
     $app->term();
     $input->term();
     $output->term();
 
     if ($app->env['sapi'] === 'cli') {
-        exit($output->code);
+        exit($app->env['sapi'] === 'cli' ? $output->code : 0);
     }
 }
 

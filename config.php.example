@@ -31,8 +31,9 @@ function config($app, $file) {
     $app->env['log_cleanup_interval_days'] = 1;
     $app->env['log_retention_days'] = 7;
     $app->env['log_max_files'] = 10;
-    
-    $app->env['route_handler_global'] = array('Shared_Pipe_ErrorHandler');
+
+    // route handler
+    $app->env['route_handler_global'] = array();
     $app->env['route_handler_prepend'] = array('Shared_Pipe_SessionInit', 'Shared_Pipe_Theme', 'Shared_Pipe_Lang', 'App_Pipe_Lang');
     $app->env['route_handler_append'] = array();
 
@@ -50,7 +51,7 @@ function config($app, $file) {
     ini_set('memory_limit', '16M');
     ini_set('max_execution_time', 30);
 
-    call_user_func('config_' . $mode[$file], $app);    
+    call_user_func('config_' . $mode[$file], $app);
 }
 
 function config_dev($app) {

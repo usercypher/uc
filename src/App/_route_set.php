@@ -4,7 +4,7 @@
 // ==========
 $group = array(
     'prepend' => array(
-        
+        'Shared_Pipe_RateLimit'
     ),
     'append' => array(
         'Shared_Pipe_OutputCompression'

@@ -18,19 +18,19 @@ $group = array(
 );
 
 $app->routeGroup($group, 'POST', 'user/store', array(
-    'User_Pipe_Store'
+    'User_Pipe_RateLimitIp', 'User_Pipe_Store'
 ));
 
 $app->routeGroup($group, 'POST', 'user/update', array(
-    'User_Pipe_Update'
+    'User_Pipe_RateLimitUpdate', 'User_Pipe_Update'
 ));
 
 $app->routeGroup($group, 'POST', 'user/delete', array(
-    'User_Pipe_Delete'
+    'User_Pipe_RateLimitDelete', 'User_Pipe_Delete'
 ));
 
 $app->routeGroup($group, 'POST', 'user/session-verify', array(
-    'User_Pipe_SessionVerify'
+    'User_Pipe_RateLimitIp', 'User_Pipe_RateLimitSessionVerify', 'User_Pipe_SessionVerify'
 ));
 
 

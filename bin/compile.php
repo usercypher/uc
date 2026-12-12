@@ -6,11 +6,8 @@ require str_replace('\\', '/', dirname(__FILE__)) . '/../config.php';
 function compile() {
     $app = new App();
     $app->init();
-
     set_error_handler(array($app, 'errorHandler'));
-
     config($app, basename(__FILE__));
-
     $appVerResult = $app->versionCompare($app->env['uc'], $app->version);
 
     if ($appVerResult === -1) {
@@ -25,20 +22,31 @@ function compile() {
         exit(1);
     }
 
-    $errors = array();
-    $warnings = array();
-
-    if ($appVerResult === 1) {
-        $warnings[] = 'Warning: installed UC version (' . $app->version . ') is newer than the version this build was created for (' . $app->env['uc'] . '). The build may still work, but compatibility issues are possible.' . "\n";
-    }
-
     $input = $app->env['sapi'] === 'cli' ? new InputCli : new InputHttp;
     $input->init();
 
+    if ($app->env['sapi'] !== 'cli' && !$app->env['route_rewrite']) {
+        $app->env['url']['route'] = $app->env['url']['root'] . $input->route . '?route=';
+        $input->route = isset($input->query['route']) ? $input->query['route'] : '';
+    }
+
+    $app->env['handle_error_context'] = array(
+        'accept' => isset($input->header['accept']) ? $input->header['accept'] : '',
+        'header' => array()
+    );
+
     $output = $app->env['sapi'] === 'cli' ? new OutputCli : new OutputHttp;
     $output->init();
+    $output->version = $input->version;
 
     $output->header['content-type'] = 'text/plain';
+
+    $input->data['error'] = array();
+    $input->data['warning'] = array();
+
+    if ($appVerResult === 1) {
+        $input->data['warning'][] = 'Warning: installed UC version (' . $app->version . ') is newer than the version this build was created for (' . $app->env['uc'] . '). The build may still work, but compatibility issues are possible.' . "\n";
+    }
 
     $exclude = isset($input->query['exclude']) ? explode(',', $input->query['exclude']) : array();
 
@@ -65,13 +73,13 @@ function compile() {
             $required_php = $data['php'];
             $current_php = PHP_VERSION;
             if ($app->versionCompare($required_php, $current_php) === -1) {
-                $errors[] = "PHP version error: folder '{$dirbasename}' requires PHP {$required_php}, but {$current_php} is installed.\n";
+                $input->data['error'][] = "PHP version error: folder '{$dirbasename}' requires PHP {$required_php}, but {$current_php} is installed.\n";
             }
         }
         if (isset($data['ext']) && is_array($data['ext'])) {
             foreach ($data['ext'] as $ext) {
                 if (!extension_loaded($ext)) {
-                    $errors[] = "Extension error: folder '{$dirbasename}' requires extension '{$ext}', but it is not loaded.\n";
+                    $input->data['error'][] = "Extension error: folder '{$dirbasename}' requires extension '{$ext}', but it is not loaded.\n";
                 }
             }
         }
@@ -80,26 +88,26 @@ function compile() {
         }
         foreach ($data['use'] as $matadirbasename => $dataversion) {
             if (!isset($datas[$matadirbasename]['version'])) {
-                $errors[] = "Use error: folder '{$dirbasename}' requires '{$matadirbasename}' (version {$dataversion}), but '{$matadirbasename}' is " . (in_array($matadirbasename, $exclude) ? "excluded" : "missing") . ".\n";
+                $input->data['error'][] = "Use error: folder '{$dirbasename}' requires '{$matadirbasename}' (version {$dataversion}), but '{$matadirbasename}' is " . (in_array($matadirbasename, $exclude) ? "excluded" : "missing") . ".\n";
                 continue;
             }
             $available = $datas[$matadirbasename]['version'];
             $result = $app->versionCompare($dataversion, $available);
 
             if ($result === -1) {
-                $errors[] = "Version mismatch: folder '{$dirbasename}' requires '{$matadirbasename}' {$dataversion}, but found {$available}.\n";
+                $input->data['error'][] = "Version mismatch: folder '{$dirbasename}' requires '{$matadirbasename}' {$dataversion}, but found {$available}.\n";
             } else if ($result === 1) {
-                $warnings[] = "Warning: folder '{$dirbasename}' uses '{$matadirbasename}' version {$available}, which is newer than required version {$dataversion}.\n";
+                $input->data['warning'][] = "Warning: folder '{$dirbasename}' uses '{$matadirbasename}' version {$available}, which is newer than required version {$dataversion}.\n";
             }
         }
     }
 
-    foreach ($warnings as $warning) {
+    foreach ($input->data['warning'] as $warning) {
         $output->content .= $warning;
     }
 
-    if ($errors) {
-        foreach ($errors as $error) {
+    if ($input->data['error']) {
+        foreach ($input->data['error'] as $error) {
             $output->content .= $error;
         }
         $output->code = $app->env['sapi'] === 'cli' ? 1 : 500;
@@ -115,25 +123,30 @@ function compile() {
         }
 
         if ($ok === 1) {
-            $appStateFile = 'var/lib/app.state.dat';
+            if (!$exclude) {
+                $appStateFile = 'var/lib/app.state.dat';
 
-            $app->save($appStateFile);
+                $app->save($appStateFile);
 
-            $output->content .= 'File created: ' . $appStateFile . "\n";
+                $output->content .= 'File created: ' . $appStateFile . "\n";
+            } else {
+                $output->content .= 'Exclude check completed successfully. No declared dependencies on the excluded modules were found. You may safely remove these modules before the next compilation.' . "\n";
+            }
         } else {
             $output->code = $app->env['sapi'] === 'cli' ? 1 : 500;
         }
     }
 
-    $output->content .= "Tip: use " . ($app->env['sapi'] === 'cli' ? "--exclude=module1,module2" : "?exclude=module1,module2") . " to exclude modules from compilation.\n";
+    $output->content .= 'Tip: Use ' . ($app->env['sapi'] === 'cli' ? '--exclude=module1,module2' : '?exclude=module1,module2') . ' to exclude specific modules from compilation.' . "\n";
 
-    $output->call($output->content, $output->code);
-
+    $output->call($output->content, (int) $output->code);
     $app->term();
     $input->term();
     $output->term();
 
-    exit($app->env['sapi'] === 'cli' ? $output->code : 0);
+    if ($app->env['sapi'] === 'cli') {
+        exit($app->env['sapi'] === 'cli' ? $output->code : 0);
+    }
 }
 
 function compile_require_wrapper($file, $app, $input, $output) {

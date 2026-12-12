@@ -24,10 +24,17 @@ class Shared_Lib_Database_Obj {
             $pass = isset($this->config['pass']) ? $this->config['pass'] : '';
             $exec = isset($this->config['exec']) ? $this->config['exec'] : '';
             $timeout = isset($this->config['timeout']) ? (int) $this->config['timeout'] : 5;
+            $error = isset($this->config['error']) ? $this->config['error'] : 'exception';
+
+            $errors = array(
+                'silent'    => PDO::ERRMODE_SILENT,
+                'warning'   => PDO::ERRMODE_WARNING,
+                'exception' => PDO::ERRMODE_EXCEPTION,
+            );
 
             $this->conn = new PDO($dsn, $user, $pass, array(
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_WARNING,
                 PDO::ATTR_TIMEOUT => $timeout,
+                PDO::ATTR_ERRMODE => isset($errors[$error]) ? $errors[$error] : PDO::ERRMODE_EXCEPTION,
             ));
 
             if ($exec) {
@@ -39,7 +46,7 @@ class Shared_Lib_Database_Obj {
 
     function disconnect() {
         if (isset($this->conn)) {
-            unset($this->conn);
+            $this->conn = null;
         }
     }
 
@@ -77,9 +84,8 @@ class Shared_Lib_Database_Obj {
     function stmt($query, $param) {
         $this->connect();
         $stmt = $this->conn->prepare($query);
+
         if (!$stmt) {
-            $error = $this->conn->errorInfo();
-            trigger_error('Prepare failed: ' . $error[2], E_USER_WARNING);
             return false;
         }
 
@@ -99,8 +105,6 @@ class Shared_Lib_Database_Obj {
         }
 
         if (!$stmt->execute()) {
-            $error = $stmt->errorInfo();
-            trigger_error('Execute failed: ' . $error[2], E_USER_WARNING);
             return false;
         }
 
@@ -108,11 +112,11 @@ class Shared_Lib_Database_Obj {
     }
 
     function fetch($stmt) {
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
     }
 
     function fetchAll($stmt) {
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : false;
     }
 }
 ?>

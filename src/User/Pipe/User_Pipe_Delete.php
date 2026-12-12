@@ -44,10 +44,14 @@ class User_Pipe_Delete {
                 $this->userRepo->addMessage('error', $e['data']['content'], $e['data']);
             }
         } elseif ($this->userRepo->delete($user['id'])) {
+            $userEvent = $userSession;
+            if ($this->userEvent && $userSession['id'] !== $user['id']) {
+                $userEvent = $this->userRepo->one('WHERE id = ?', array($user['id']));
+            }
             $route = $input->query['redirect_alt'];
             $this->userRepo->addMessage('success', $t->t('user_deleted_successfully'));
             if ($this->userEvent) {
-                $input->data['user_event'] = $user;
+                $input->data['user_event'] = $userEvent;
                 list($input, $output, $success) = $this->userEvent->call($input, $output);
             }
         }

@@ -1,5 +1,5 @@
 <?php /*
-Version: 17.1.0
+Version: 17.2.0
 
 Copyright 2025 Lloyd Miles M. Bersabe
 
@@ -54,12 +54,15 @@ function dd($var, $detailed = false, $limit = 8192) {
 class Input {
     var $data = array();
 
+    var $id = '';
+
     var $header = array();
     var $content = '';
     var $version = '1.1';
 
     var $method = '';
     var $route = '';
+    var $match = '';
     var $query = array();
     var $frame = array();
     var $param = array();
@@ -83,6 +86,7 @@ class InputHttp extends Input {
             }
         }
 
+        $this->id = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1';
         $this->version = isset($_SERVER['SERVER_PROTOCOL']) ? substr($_SERVER['SERVER_PROTOCOL'], 5) : '1.1';
         $this->method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '';
         $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
@@ -132,6 +136,7 @@ class InputCli extends Input {
             }
         }
 
+        $this->id = get_current_user();
         $queryStr = implode('&', $query);
         $this->route = substr($route, strspn($route, '/'));
         parse_str($queryStr, $this->query);
@@ -205,7 +210,7 @@ class OutputCli extends Output {
 
 class App {
     var $self = '';
-    var $version = '17.0.0';
+    var $version = '17.2.0';
     var $routes = array();
     var $unit = array();
     var $unitList = array();
@@ -417,6 +422,7 @@ class App {
 
     function routeResolve($method, $route) {
         $current = $this->routes;
+        $match = array();
         $param = array();
         $routeSegments = explode('/', $route, 128);
         $foundSegment = false;
@@ -430,6 +436,7 @@ class App {
             $foundSegment = true;
 
             if (isset($current[$routeSegment])) {
+                $match[] = $routeSegment;
                 $current = $current[$routeSegment];
                 continue;
             }
@@ -438,6 +445,7 @@ class App {
 
             foreach ($current as $key => $value) {
                 if ($key !== '' && $key[0] === ':') {
+                    $match[] = $key;
                     $current = $value;
 
                     if (substr($key, -1) === '*') {
@@ -464,6 +472,7 @@ class App {
 
             foreach ($current as $key => $value) {
                 if ($key !== '' && $key[0] === ':') {
+                    $match[] = $key;
                     $current = $value;
                     $matched = true;
                     break;
@@ -487,7 +496,7 @@ class App {
             $handler[] = $this->unitList[$unit];
         }
 
-        return array('handler' => $handler, 'param' => $param);
+        return array('handler' => $handler, 'match' => implode('/', $match), 'param' => $param);
     }
 
     // Unit Management
@@ -918,10 +927,10 @@ class App {
 
     function strMatch($pattern, $s) {
         switch ($pattern === '' ? $pattern : $pattern[0]) {
-            case '^' : return strpos($s, substr($pattern, 1)) === 0;
+            case '^' : return substr($pattern, 1) === substr($s, 0, strlen($pattern) - 1);
             case '$' :
                 $suffix = substr($pattern, 1);
-                return strrpos($s, $suffix) === strlen($s) - strlen($suffix);
+                return $suffix === '' || substr($s, -strlen($suffix)) === $suffix;
             case '*' : return strpos($s, substr($pattern, 1)) !== false;
             case '=' : return $s === substr($pattern, 1);
             default  : return $s === $pattern;

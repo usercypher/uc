@@ -35,6 +35,7 @@ $app->unitGroup($group, 'Shared_Pipe_Lang', array('args' => array('Shared_Lib_Tr
 $app->unitGroup($group, 'Shared_Pipe_Header');
 $app->unitGroup($group, 'Shared_Pipe_Redirect');
 $app->unitGroup($group, 'Shared_Pipe_Theme');
+$app->unitGroup($group, 'Shared_Pipe_RateLimit', array('args' => array('Shared_Lib_DatabaseHelper', 'Shared_Lib_Database')));
 
 $group = array(
     'args_prepend' => array('App', 'Shared_Lib_Session')
